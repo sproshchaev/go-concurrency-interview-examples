@@ -21,7 +21,8 @@ func update(user *User, name string, params ...Param) bool {
 	for _, param := range params {
 		sum += param.p
 	}
-	*user = User{name: name, avg: sum / float64(len(params))}
+	user.name = name
+	user.avg = sum / float64(len(params))
 	return true
 }
 

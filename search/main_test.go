@@ -7,13 +7,11 @@ import (
 )
 
 func input(count int) <-chan int {
-	ids := make(chan int)
-	go func() {
-		defer close(ids)
-		for i := 0; i < count; i++ {
-			ids <- i
-		}
-	}()
+	ids := make(chan int, count)
+	for i := 0; i < count; i++ {
+		ids <- i
+	}
+	close(ids)
 	return ids
 }
 
@@ -34,20 +32,7 @@ func TestSearchCompletesWithThreeWorkers(t *testing.T) {
 		<-release
 		return SearchResult{HotelID: id}
 	})
-	deadline := time.After(2 * time.Second)
-	for i := 0; i < 3; i++ {
-		select {
-		case <-started:
-		case <-deadline:
-			close(release)
-			t.Fatal("three workers did not start")
-		}
-	}
-	select {
-	case id := <-started:
-		t.Errorf("fourth search started before release (ID %d)", id)
-	case <-time.After(100 * time.Millisecond):
-	}
+	observeInitialSearches(t, started)
 	close(release)
 	seen := make(map[int]int)
 	for result := range results {
@@ -60,6 +45,25 @@ func TestSearchCompletesWithThreeWorkers(t *testing.T) {
 		if seen[i] != 1 {
 			t.Fatalf("ID %d occurred %d times", i, seen[i])
 		}
+	}
+}
+
+func observeInitialSearches(t *testing.T, started <-chan int) {
+	t.Helper()
+	deadline := time.NewTimer(2 * time.Second)
+	defer deadline.Stop()
+	for i := 0; i < 3; i++ {
+		select {
+		case <-started:
+		case <-deadline.C:
+			t.Error("three workers did not start")
+			return
+		}
+	}
+	select {
+	case id := <-started:
+		t.Errorf("fourth search started before release (ID %d)", id)
+	case <-time.After(100 * time.Millisecond):
 	}
 }
 
