@@ -12,3 +12,7 @@
 10
 [average]
 John 0.4
+[ownership]
+last owner removed, schedule deletion: true
+add owner after removal: file is being deleted
+another owner present, schedule deletion: false
